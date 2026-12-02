@@ -1,51 +1,39 @@
 <?php
 
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization');
-header('Content-Type: application/json; charset=UTF-8');
+declare(strict_types=1);
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit;
-}
+require_once __DIR__ . '/../../src/db_connection.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed. Use POST.']);
-    exit;
+    jsonResponse(405, [
+        'success' => false,
+        'message' => 'Method not allowed. Use POST.',
+    ]);
 }
 
 try {
-    $dbPath = file_exists(__DIR__ . '/../../config/db.php')
-        ? __DIR__ . '/../../config/db.php'
-        : __DIR__ . '/../../../config/db.php';
-
-    require_once $dbPath;
-
     $rawBody = file_get_contents('php://input');
-    $jsonData = json_decode($rawBody, true);
+    $jsonData = json_decode($rawBody ?: '', true);
     $input = is_array($jsonData) ? $jsonData : $_POST;
 
-    $urgencyLevel    = trim((string)($input['urgency_level'] ?? $input['urgency'] ?? 'urgent'));
-    $emergencyType   = trim((string)($input['emergency_type'] ?? $input['type'] ?? 'General Emergency'));
-    $barangay        = trim((string)($input['barangay'] ?? ''));
-    $landmark        = trim((string)($input['landmark'] ?? $input['nearest_landmark'] ?? ''));
-    $description     = trim((string)($input['description'] ?? ''));
-    $personsAffected = (int)($input['persons_affected'] ?? 1);
-    $latitude        = isset($input['latitude']) ? (float)$input['latitude'] : null;
-    $longitude       = isset($input['longitude']) ? (float)$input['longitude'] : null;
-    $reporterName    = trim((string)($input['reporter_name'] ?? ''));
-    $contactNumber   = trim((string)($input['contact_number'] ?? ''));
-    $photoPath       = trim((string)($input['photo_path'] ?? ''));
+    $urgencyLevel    = trim((string) ($input['urgency_level'] ?? $input['urgency'] ?? 'urgent'));
+    $emergencyType   = trim((string) ($input['emergency_type'] ?? $input['type'] ?? 'General Emergency'));
+    $barangay        = trim((string) ($input['barangay'] ?? ''));
+    $landmark        = trim((string) ($input['landmark'] ?? $input['nearest_landmark'] ?? ''));
+    $description     = trim((string) ($input['description'] ?? ''));
+    $personsAffected = (int) ($input['persons_affected'] ?? 1);
+    $latitude        = isset($input['latitude']) && $input['latitude'] !== '' ? (float) $input['latitude'] : null;
+    $longitude       = isset($input['longitude']) && $input['longitude'] !== '' ? (float) $input['longitude'] : null;
+    $gpsAccuracy     = isset($input['gps_accuracy']) && $input['gps_accuracy'] !== '' ? (float) $input['gps_accuracy'] : null;
+    $reporterName    = trim((string) ($input['reporter_name'] ?? ''));
+    $contactNumber   = trim((string) ($input['contact_number'] ?? ''));
+    $photoPath       = trim((string) ($input['photo_path'] ?? ''));
 
     if ($description === '' || $latitude === null || $longitude === null) {
-        http_response_code(422);
-        echo json_encode([
+        jsonResponse(422, [
             'success' => false,
             'message' => 'Description, latitude, and longitude are required.',
         ]);
-        exit;
     }
 
     $sql = "
@@ -58,6 +46,7 @@ try {
             persons_affected,
             latitude,
             longitude,
+            gps_accuracy,
             geom,
             reporter_name,
             contact_number,
@@ -72,13 +61,14 @@ try {
             :persons_affected,
             :latitude,
             :longitude,
+            :gps_accuracy,
             ST_SetSRID(ST_MakePoint(:geom_lng, :geom_lat), 4326),
             :reporter_name,
             :contact_number,
             :photo_path,
             'received'
         )
-        RETURNING id, status, created_at
+        RETURNING incident_id, status, created_at
     ";
 
     $stmt = $pdo->prepare($sql);
@@ -91,6 +81,7 @@ try {
         ':persons_affected' => max(0, $personsAffected),
         ':latitude'         => $latitude,
         ':longitude'        => $longitude,
+        ':gps_accuracy'     => $gpsAccuracy,
         ':geom_lng'         => $longitude,
         ':geom_lat'         => $latitude,
         ':reporter_name'    => $reporterName !== '' ? $reporterName : null,
@@ -98,22 +89,22 @@ try {
         ':photo_path'       => $photoPath !== '' ? $photoPath : null,
     ]);
 
-    $created = $stmt->fetch();
-    $refCode = 'MDR-' . str_pad((string)$created['id'], 4, '0', STR_PAD_LEFT);
+    $created = $stmt->fetch(PDO::FETCH_ASSOC);
+    $incidentId = (int) $created['incident_id'];
+    $referenceCode = 'MDR-' . str_pad((string) $incidentId, 4, '0', STR_PAD_LEFT);
 
-    http_response_code(201);
-    echo json_encode([
+    jsonResponse(201, [
         'success'        => true,
-        'id'             => (int)$created['id'],
-        'reference_code' => $refCode,
+        'message'        => 'Emergency report submitted successfully.',
+        'incident_id'    => $incidentId,
+        'reference_code' => $referenceCode,
         'status'         => $created['status'],
         'created_at'     => $created['created_at'],
-        'message'        => 'Incident report logged successfully.',
     ]);
 } catch (Throwable $e) {
     error_log('MDRRMO incident create API error: ' . $e->getMessage());
-    http_response_code(500);
-    echo json_encode([
+
+    jsonResponse(500, [
         'success' => false,
         'message' => 'Unable to submit incident report. Check the Render server logs.',
     ]);
