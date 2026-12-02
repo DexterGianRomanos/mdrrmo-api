@@ -1,71 +1,88 @@
 <?php
 
-header('Content-Type: application/json');
+declare(strict_types=1);
 
-require_once DIR . '/../../../src/database.php';
+require_once __DIR__ . '/../../src/db_connection.php';
+
+if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+    jsonResponse(405, [
+        'success' => false,
+        'message' => 'Method not allowed. Use GET.',
+    ]);
+}
 
 try {
+    $rawId = trim((string) ($_GET['incident_id'] ?? $_GET['id'] ?? $_GET['code'] ?? ''));
+    $numericId = (int) preg_replace('/[^0-9]/', '', $rawId);
 
-   if (!isset($_GET['id'])) {
+    if ($numericId <= 0) {
+        jsonResponse(400, [
+            'success' => false,
+            'message' => 'A valid incident ID or reference code (e.g., MDR-0001) is required.',
+        ]);
+    }
 
-       http_response_code(400);
+    $stmt = $pdo->prepare("
+        SELECT
+            incident_id,
+            urgency_level,
+            emergency_type,
+            barangay,
+            landmark,
+            description,
+            persons_affected,
+            latitude,
+            longitude,
+            gps_accuracy,
+            reporter_name,
+            contact_number,
+            photo_path,
+            status,
+            created_at
+        FROM public.emergency_incidents
+        WHERE incident_id = :incident_id
+        LIMIT 1
+    ");
 
-       echo json_encode([
-           'success' => false,
-           'message' => 'Incident ID is required.'
-       ]);
+    $stmt->execute([':incident_id' => $numericId]);
+    $incident = $stmt->fetch(PDO::FETCH_ASSOC);
 
-       exit;
-   }
+    if (!$incident) {
+        jsonResponse(404, [
+            'success' => false,
+            'message' => 'Incident report not found.',
+        ]);
+    }
 
-   $id = (int) $_GET['id'];
+    $incident['incident_id'] = (int) $incident['incident_id'];
+    $incident['reference_code'] = 'MDR-' . str_pad((string) $incident['incident_id'], 4, '0', STR_PAD_LEFT);
 
-   $pdo = getDatabaseConnection();
+    foreach ([
+        'persons_affected',
+        'latitude',
+        'longitude',
+        'gps_accuracy',
+    ] as $field) {
+        if (
+            array_key_exists($field, $incident) &&
+            $incident[$field] !== null &&
+            $incident[$field] !== '' &&
+            is_numeric($incident[$field])
+        ) {
+            $incident[$field] = (float) $incident[$field];
+        }
+    }
 
-   $sql = "
-       SELECT
-           id,
-           incident_type,
-           description,
-           latitude,
-           longitude,
-           status,
-           created_at
-       FROM incidents
-       WHERE id = :id
-   ";
-
-   $stmt = $pdo->prepare($sql);
-
-   $stmt->execute([
-       ':id' => $id
-   ]);
-
-   $incident = $stmt->fetch();
-
-   if (!$incident) {
-
-       http_response_code(404);
-
-       echo json_encode([
-           'success' => false,
-           'message' => 'Incident not found.'
-       ]);
-
-       exit;
-   }
-
-   echo json_encode([
-       'success' => true,
-       'data' => $incident
-   ]);
-
+    jsonResponse(200, [
+        'success' => true,
+        'message' => 'Incident report retrieved successfully.',
+        'data'    => $incident,
+    ]);
 } catch (Throwable $e) {
+    error_log('MDRRMO incident view API error: ' . $e->getMessage());
 
-   http_response_code(500);
-
-   echo json_encode([
-       'success' => false,
-       'message' => $e->getMessage()
-   ]);
+    jsonResponse(500, [
+        'success' => false,
+        'message' => 'Unable to retrieve incident details. Check the Render server logs.',
+    ]);
 }
