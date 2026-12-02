@@ -19,48 +19,103 @@ function jsonResponse(int $statusCode, array $payload): void
     exit;
 }
 
-function saveUploadedPhoto(array $input): string
+function uploadBytesToCloudinary(string $rawBytes, string $filename): ?string
 {
-    $uploadDir = __DIR__ . '/uploads';
-    if (!is_dir($uploadDir)) {
-        mkdir($uploadDir, 0775, true);
+    $cloudName    = trim((string) getenv('CLOUDINARY_CLOUD_NAME'));
+    $uploadPreset = trim((string) getenv('CLOUDINARY_UPLOAD_PRESET'));
+
+    if ($cloudName === '' || $uploadPreset === '' || $rawBytes === '') {
+        return null;
     }
 
-    // 1. Check multipart file upload ($_FILES)
+    $tmpFile = tempnam(sys_get_temp_dir(), 'mdrrmo_');
+    if ($tmpFile === false) {
+        return null;
+    }
+    file_put_contents($tmpFile, $rawBytes);
+
+    $endpoint = sprintf('https://api.cloudinary.com/v1_1/%s/image/upload', rawurlencode($cloudName));
+    $cfile = new CURLFile($tmpFile, 'image/jpeg', $filename);
+
+    $ch = curl_init($endpoint);
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => [
+            'file'          => $cfile,
+            'upload_preset' => $uploadPreset,
+            'folder'        => 'mdrrmo_incidents',
+        ],
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 20,
+    ]);
+
+    $response = curl_exec($ch);
+    $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    @unlink($tmpFile);
+
+    if ($response === false || $httpCode < 200 || $httpCode >= 300) {
+        return null;
+    }
+
+    $decoded = json_decode((string) $response, true);
+    $secureUrl = trim((string) ($decoded['secure_url'] ?? $decoded['url'] ?? ''));
+    return $secureUrl !== '' ? $secureUrl : null;
+}
+
+function resolvePhotoPath(array $input): string
+{
+    $bytes = null;
+    $origName = 'incident.jpg';
+
+    // 1. Multipart file upload ($_FILES)
     foreach (['photo', 'image', 'file', 'photo_path'] as $field) {
         if (!empty($_FILES[$field]) && is_array($_FILES[$field]) && (int) ($_FILES[$field]['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
             $tmpName = (string) $_FILES[$field]['tmp_name'];
             $origName = basename((string) ($_FILES[$field]['name'] ?? 'incident.jpg'));
-            $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
-                $ext = 'jpg';
-            }
-            $fileName = 'inc_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
-            $destPath = $uploadDir . '/' . $fileName;
-
-            if (move_uploaded_file($tmpName, $destPath)) {
-                return 'uploads/' . $fileName;
+            $loaded = @file_get_contents($tmpName);
+            if ($loaded !== false && $loaded !== '') {
+                $bytes = $loaded;
+                break;
             }
         }
     }
 
-    // 2. Check base64 image string if sent in JSON/POST
-    $base64Raw = trim((string) ($input['photo_base64'] ?? $input['image_base64'] ?? $input['photo_path'] ?? ''));
-    if (preg_match('/^data:image\/(jpeg|jpg|png|webp|gif);base64,(.+)$/is', $base64Raw, $matches)) {
-        $ext = strtolower($matches[1]) === 'jpeg' ? 'jpg' : strtolower($matches[1]);
-        $decoded = base64_decode($matches[2], true);
-        if ($decoded !== false && strlen($decoded) > 0) {
-            $fileName = 'inc_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
-            $destPath = $uploadDir . '/' . $fileName;
-            if (file_put_contents($destPath, $decoded) !== false) {
-                return 'uploads/' . $fileName;
+    // 2. Base64 image payload
+    if ($bytes === null) {
+        $base64Raw = trim((string) ($input['photo_base64'] ?? $input['image_base64'] ?? $input['photo_path'] ?? ''));
+        if (preg_match('/^data:image\/(jpeg|jpg|png|webp|gif);base64,(.+)$/is', $base64Raw, $matches)) {
+            $ext = strtolower($matches[1]) === 'jpeg' ? 'jpg' : strtolower($matches[1]);
+            $decoded = base64_decode($matches[2], true);
+            if ($decoded !== false && $decoded !== '') {
+                $bytes = $decoded;
+                $origName = 'incident.' . $ext;
             }
         }
     }
 
-    // 3. Keep explicit URL or path if already provided
-    $existingPath = trim((string) ($input['photo_path'] ?? $input['photo_url'] ?? ''));
-    return $existingPath;
+    if ($bytes !== null) {
+        $cloudUrl = uploadBytesToCloudinary($bytes, $origName);
+        if ($cloudUrl !== null) {
+            return $cloudUrl;
+        }
+
+        // Local fallback if Cloudinary env vars are not set
+        $uploadDir = __DIR__ . '/uploads';
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0775, true);
+        }
+        $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
+            $ext = 'jpg';
+        }
+        $fileName = 'inc_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+        if (file_put_contents($uploadDir . '/' . $fileName, $bytes) !== false) {
+            return 'uploads/' . $fileName;
+        }
+    }
+
+    return trim((string) ($input['photo_path'] ?? $input['photo_url'] ?? ''));
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -109,7 +164,7 @@ try {
     $gpsAccuracy     = isset($input['gps_accuracy']) && $input['gps_accuracy'] !== '' ? (float) $input['gps_accuracy'] : null;
     $reporterName    = trim((string) ($input['reporter_name'] ?? ''));
     $contactNumber   = trim((string) ($input['contact_number'] ?? ''));
-    $photoPath       = saveUploadedPhoto($input);
+    $photoPath       = resolvePhotoPath($input);
 
     if ($description === '' || $latitude === null || $longitude === null) {
         jsonResponse(422, [
