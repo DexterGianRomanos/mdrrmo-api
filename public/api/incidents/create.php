@@ -2,7 +2,22 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../../src/db_connection.php';
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type, Authorization');
+header('Content-Type: application/json; charset=UTF-8');
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
+    http_response_code(200);
+    exit;
+}
+
+function jsonResponse(int $statusCode, array $payload): void
+{
+    http_response_code($statusCode);
+    echo json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     jsonResponse(405, [
@@ -12,6 +27,29 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 try {
+    $databaseUrl = getenv('DATABASE_URL');
+    if (!$databaseUrl) {
+        throw new RuntimeException('DATABASE_URL environment variable is not set.');
+    }
+
+    $parts = parse_url($databaseUrl);
+    if ($parts === false || empty($parts['host']) || empty($parts['path'])) {
+        throw new RuntimeException('Invalid DATABASE_URL format.');
+    }
+
+    $dsn = sprintf(
+        'pgsql:host=%s;port=%d;dbname=%s;sslmode=require',
+        $parts['host'],
+        $parts['port'] ?? 5432,
+        ltrim($parts['path'], '/')
+    );
+
+    $pdo = new PDO($dsn, $parts['user'] ?? '', $parts['pass'] ?? '', [
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES   => false,
+    ]);
+
     $rawBody = file_get_contents('php://input');
     $jsonData = json_decode($rawBody ?: '', true);
     $input = is_array($jsonData) ? $jsonData : $_POST;
