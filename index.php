@@ -1,8 +1,9 @@
 <?php
 
-header('Content-Type: application/json');
+header('Access-Control-Allow-Origin: *');
+header('Content-Type: application/json; charset=UTF-8');
 
 echo json_encode([
     'success' => true,
-    'message' => '<Name of Municipality> MDRRMO API is running.'
+    'message' => 'MDRRMO API is running.',
 ]);
