@@ -1,48 +1,34 @@
-$sql .= ' LIMIT ' . $limit;
+<?php
 
-   $stmt = $pdo->prepare($sql);
-   $stmt->execute($params);
+declare(strict_types=1);
 
-   $incidents = $stmt->fetchAll(PDO::FETCH_ASSOC);
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type, Authorization');
 
-   // Return numeric fields as JSON numbers.
-   foreach ($incidents as &$incident) {
-       $incident['incident_id'] = (int) $incident['incident_id'];
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
+    http_response_code(200);
+    exit;
+}
 
-       foreach ([
-           'persons_affected',
-           'latitude',
-           'longitude',
-           'gps_accuracy'
-       ] as $field) {
-           if (
-               array_key_exists($field, $incident) &&
-               $incident[$field] !== null &&
-               $incident[$field] !== '' &&
-               is_numeric($incident[$field])
-           ) {
-               $incident[$field] = (float) $incident[$field];
-           }
-       }
-   }
+require_once __DIR__ . '/database.php';
 
-   unset($incident);
+if (!isset($pdo) || !($pdo instanceof PDO)) {
+    throw new RuntimeException('Database connection ($pdo) was not initialized by database.php.');
+}
 
-   jsonResponse(200, [
-       'success' => true,
-       'message' => 'Emergency reports retrieved successfully.',
-       'count' => count($incidents),
-       'data' => $incidents
-   ]);
+if (!function_exists('jsonResponse')) {
+    function jsonResponse(int $statusCode, array $payload): void
+    {
+        if (!headers_sent()) {
+            http_response_code($statusCode);
+            header('Access-Control-Allow-Origin: *');
+            header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
+            header('Access-Control-Allow-Headers: Content-Type, Authorization');
+            header('Content-Type: application/json; charset=UTF-8');
+        }
 
-} catch (Throwable $e) {
-   // Keep database and technical details in Render logs.
-   error_log(
-       'MDRRMO incident list API error: ' . $e->getMessage()
-   );
-
-   jsonResponse(500, [
-       'success' => false,
-       'message' => 'Unable to retrieve incident reports. Check the Render server logs.'
-   ]);
+        echo json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        exit;
+    }
 }
