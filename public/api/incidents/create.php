@@ -19,6 +19,50 @@ function jsonResponse(int $statusCode, array $payload): void
     exit;
 }
 
+function saveUploadedPhoto(array $input): string
+{
+    $uploadDir = __DIR__ . '/uploads';
+    if (!is_dir($uploadDir)) {
+        mkdir($uploadDir, 0775, true);
+    }
+
+    // 1. Check multipart file upload ($_FILES)
+    foreach (['photo', 'image', 'file', 'photo_path'] as $field) {
+        if (!empty($_FILES[$field]) && is_array($_FILES[$field]) && (int) ($_FILES[$field]['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            $tmpName = (string) $_FILES[$field]['tmp_name'];
+            $origName = basename((string) ($_FILES[$field]['name'] ?? 'incident.jpg'));
+            $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
+                $ext = 'jpg';
+            }
+            $fileName = 'inc_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+            $destPath = $uploadDir . '/' . $fileName;
+
+            if (move_uploaded_file($tmpName, $destPath)) {
+                return 'uploads/' . $fileName;
+            }
+        }
+    }
+
+    // 2. Check base64 image string if sent in JSON/POST
+    $base64Raw = trim((string) ($input['photo_base64'] ?? $input['image_base64'] ?? $input['photo_path'] ?? ''));
+    if (preg_match('/^data:image\/(jpeg|jpg|png|webp|gif);base64,(.+)$/is', $base64Raw, $matches)) {
+        $ext = strtolower($matches[1]) === 'jpeg' ? 'jpg' : strtolower($matches[1]);
+        $decoded = base64_decode($matches[2], true);
+        if ($decoded !== false && strlen($decoded) > 0) {
+            $fileName = 'inc_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+            $destPath = $uploadDir . '/' . $fileName;
+            if (file_put_contents($destPath, $decoded) !== false) {
+                return 'uploads/' . $fileName;
+            }
+        }
+    }
+
+    // 3. Keep explicit URL or path if already provided
+    $existingPath = trim((string) ($input['photo_path'] ?? $input['photo_url'] ?? ''));
+    return $existingPath;
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     jsonResponse(405, [
         'success' => false,
@@ -65,7 +109,7 @@ try {
     $gpsAccuracy     = isset($input['gps_accuracy']) && $input['gps_accuracy'] !== '' ? (float) $input['gps_accuracy'] : null;
     $reporterName    = trim((string) ($input['reporter_name'] ?? ''));
     $contactNumber   = trim((string) ($input['contact_number'] ?? ''));
-    $photoPath       = trim((string) ($input['photo_path'] ?? ''));
+    $photoPath       = saveUploadedPhoto($input);
 
     if ($description === '' || $latitude === null || $longitude === null) {
         jsonResponse(422, [
@@ -136,6 +180,7 @@ try {
         'message'        => 'Emergency report submitted successfully.',
         'incident_id'    => $incidentId,
         'reference_code' => $referenceCode,
+        'photo_path'     => $photoPath !== '' ? $photoPath : null,
         'status'         => $created['status'],
         'created_at'     => $created['created_at'],
     ]);
