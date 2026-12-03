@@ -117,6 +117,19 @@ function readRequestPayload(): array
     return [];
 }
 
+function getIncidentColumns(PDO $pdo): array
+{
+    $stmt = $pdo->prepare("
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'emergency_incidents'
+    ");
+    $stmt->execute();
+    $rows = $stmt->fetchAll(PDO::FETCH_COLUMN);
+    return array_flip(array_map('strval', $rows ?: []));
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
     exit;
@@ -146,10 +159,13 @@ try {
         'Fire',
         'Landslide',
         'Road Accident',
+        'Vehicular Accident',
         'Medical Emergency',
         'Storm/Typhoon',
+        'Storm / Typhoon',
         'Earthquake',
-        'Other'
+        'Other',
+        'Other Hazard',
     ];
 
     if (!in_array($emergencyType, $allowedTypes, true)) {
@@ -258,50 +274,60 @@ try {
     }
 
     $pdo = getDatabaseConnection();
+    $cols = getIncidentColumns($pdo);
 
-    $sql = "
-        INSERT INTO public.emergency_incidents (
-            emergency_type,
-            latitude,
-            longitude,
-            gps_accuracy,
-            geom,
-            description,
-            persons_affected,
-            status,
-            reported_at,
-            updated_at
-        )
-        VALUES (
-            :emergency_type,
-            :latitude,
-            :longitude,
-            :gps_accuracy,
-            ST_SetSRID(
-                ST_MakePoint(:geom_longitude, :geom_latitude),
-                4326
-            ),
-            :description,
-            :persons_affected,
-            'reported',
-            CURRENT_TIMESTAMP,
-            CURRENT_TIMESTAMP
-        )
-        RETURNING incident_id, reported_at
-    ";
+    $insertCols = [];
+    $insertVals = [];
+    $params = [];
+
+    $addColumn = static function (string $col, string $sqlExpr, ?string $paramKey = null, mixed $value = null) use (&$cols, &$insertCols, &$insertVals, &$params): void {
+        if (!isset($cols[$col])) {
+            return;
+        }
+        $insertCols[] = $col;
+        $insertVals[] = $sqlExpr;
+        if ($paramKey !== null) {
+            $params[$paramKey] = $value;
+        }
+    };
+
+    $addColumn('emergency_type', ':emergency_type', ':emergency_type', $emergencyType);
+    $addColumn('latitude', ':latitude', ':latitude', $latitude);
+    $addColumn('longitude', ':longitude', ':longitude', $longitude);
+    $addColumn('gps_accuracy', ':gps_accuracy', ':gps_accuracy', $accuracy);
+    $addColumn('geom', 'ST_SetSRID(ST_MakePoint(:geom_longitude, :geom_latitude), 4326)');
+    if (isset($cols['geom'])) {
+        $params[':geom_longitude'] = $longitude;
+        $params[':geom_latitude'] = $latitude;
+    }
+    $addColumn('description', ':description', ':description', $description);
+    $addColumn('persons_affected', ':persons_affected', ':persons_affected', $personsAffected);
+    $addColumn('status', "'reported'");
+    $addColumn('reported_at', 'CURRENT_TIMESTAMP');
+    $addColumn('created_at', 'CURRENT_TIMESTAMP');
+    $addColumn('updated_at', 'CURRENT_TIMESTAMP');
+
+    if (empty($insertCols)) {
+        throw new RuntimeException('No matching columns found in public.emergency_incidents.');
+    }
+
+    $tsReturnCol = isset($cols['reported_at'])
+        ? 'reported_at'
+        : (isset($cols['created_at']) ? 'created_at' : null);
+
+    $returningSql = $tsReturnCol !== null
+        ? "RETURNING incident_id, {$tsReturnCol} AS reported_at"
+        : 'RETURNING incident_id';
+
+    $sql = sprintf(
+        'INSERT INTO public.emergency_incidents (%s) VALUES (%s) %s',
+        implode(', ', $insertCols),
+        implode(', ', $insertVals),
+        $returningSql
+    );
 
     $stmt = $pdo->prepare($sql);
-
-    $stmt->execute([
-        ':emergency_type' => $emergencyType,
-        ':latitude' => $latitude,
-        ':longitude' => $longitude,
-        ':gps_accuracy' => $accuracy,
-        ':geom_longitude' => $longitude,
-        ':geom_latitude' => $latitude,
-        ':description' => $description,
-        ':persons_affected' => $personsAffected
-    ]);
+    $stmt->execute($params);
 
     $incident = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -315,7 +341,7 @@ try {
         'success' => true,
         'message' => 'Emergency report submitted successfully.',
         'incident_id' => (int) $incident['incident_id'],
-        'reported_at' => $incident['reported_at']
+        'reported_at' => $incident['reported_at'] ?? date(DATE_ATOM)
     ]);
 
 } catch (Throwable $e) {

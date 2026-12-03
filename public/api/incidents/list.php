@@ -55,7 +55,6 @@ function loadDatabaseHelper(): void
         return;
     }
 
-    // Fallback: if db_connection.php created $pdo or $conn, expose getDatabaseConnection()
     if (isset($GLOBALS['pdo']) && $GLOBALS['pdo'] instanceof PDO) {
         eval('function getDatabaseConnection(): PDO { return $GLOBALS["pdo"]; }');
         return;
@@ -66,7 +65,6 @@ function loadDatabaseHelper(): void
         return;
     }
 
-    // Build PDO directly from Render DATABASE_URL or DB_* environment variables
     eval('
     function getDatabaseConnection(): PDO {
         static $pdo = null;
@@ -112,6 +110,28 @@ function loadDatabaseHelper(): void
     ');
 }
 
+function detectIncidentTimestampColumn(PDO $pdo): ?string
+{
+    $stmt = $pdo->prepare("
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'emergency_incidents'
+          AND column_name IN ('reported_at', 'created_at', 'submitted_at', 'timestamp')
+    ");
+    $stmt->execute();
+    $found = $stmt->fetchAll(PDO::FETCH_COLUMN);
+    $foundSet = array_flip(array_map('strval', $found ?: []));
+
+    foreach (['reported_at', 'created_at', 'submitted_at', 'timestamp'] as $col) {
+        if (isset($foundSet[$col])) {
+            return $col;
+        }
+    }
+
+    return null;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
     exit;
@@ -136,7 +156,15 @@ try {
         );
     }
 
-    $sql = '
+    $tsColumn = detectIncidentTimestampColumn($pdo);
+    $tsSelect = $tsColumn !== null
+        ? "{$tsColumn} AS reported_at"
+        : 'NULL AS reported_at';
+    $orderBy = $tsColumn !== null
+        ? "ORDER BY {$tsColumn} DESC NULLS LAST, incident_id DESC"
+        : 'ORDER BY incident_id DESC';
+
+    $sql = "
         SELECT
             incident_id,
             emergency_type,
@@ -146,10 +174,10 @@ try {
             longitude,
             gps_accuracy,
             status,
-            reported_at
+            {$tsSelect}
         FROM public.emergency_incidents
         WHERE 1 = 1
-    ';
+    ";
 
     $params = [];
 
@@ -181,9 +209,10 @@ try {
 
     $limit = max(1, min(500, $requestedLimit));
 
-    $sql .= '
-        ORDER BY reported_at DESC NULLS LAST, incident_id DESC
-        LIMIT ' . $limit;
+    $sql .= "
+        {$orderBy}
+        LIMIT {$limit}
+    ";
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
