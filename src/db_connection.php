@@ -1,48 +1,79 @@
-$sql .= ' LIMIT ' . $limit;
+<?php
+declare(strict_types=1);
 
-   $stmt = $pdo->prepare($sql);
-   $stmt->execute($params);
+/**
+ * MDRRMO Response Emergency System
+ * Shared PostgreSQL PDO Connection Helper
+ */
 
-   $incidents = $stmt->fetchAll(PDO::FETCH_ASSOC);
+function getDatabaseConnection(): PDO
+{
+    static $pdo = null;
 
-   // Return numeric fields as JSON numbers.
-   foreach ($incidents as &$incident) {
-       $incident['incident_id'] = (int) $incident['incident_id'];
+    if ($pdo instanceof PDO) {
+        return $pdo;
+    }
 
-       foreach ([
-           'persons_affected',
-           'latitude',
-           'longitude',
-           'gps_accuracy'
-       ] as $field) {
-           if (
-               array_key_exists($field, $incident) &&
-               $incident[$field] !== null &&
-               $incident[$field] !== '' &&
-               is_numeric($incident[$field])
-           ) {
-               $incident[$field] = (float) $incident[$field];
-           }
-       }
-   }
+    $databaseUrl = trim((string) (getenv('DATABASE_URL') ?: ($_ENV['DATABASE_URL'] ?? '')));
 
-   unset($incident);
+    if ($databaseUrl !== '') {
+        $parts = parse_url($databaseUrl);
+        if ($parts === false || empty($parts['host'])) {
+            throw new RuntimeException('Invalid DATABASE_URL environment variable.');
+        }
 
-   jsonResponse(200, [
-       'success' => true,
-       'message' => 'Emergency reports retrieved successfully.',
-       'count' => count($incidents),
-       'data' => $incidents
-   ]);
+        $host = (string) $parts['host'];
+        $port = isset($parts['port']) ? (int) $parts['port'] : 5432;
+        $dbname = isset($parts['path']) && $parts['path'] !== ''
+            ? ltrim((string) $parts['path'], '/')
+            : 'postgres';
+        $user = isset($parts['user']) ? urldecode((string) $parts['user']) : '';
+        $pass = isset($parts['pass']) ? urldecode((string) $parts['pass']) : '';
 
-} catch (Throwable $e) {
-   // Keep database and technical details in Render logs.
-   error_log(
-       'MDRRMO incident list API error: ' . $e->getMessage()
-   );
+        $query = [];
+        if (!empty($parts['query'])) {
+            parse_str((string) $parts['query'], $query);
+        }
 
-   jsonResponse(500, [
-       'success' => false,
-       'message' => 'Unable to retrieve incident reports. Check the Render server logs.'
-   ]);
+        $sslmode = (string) ($query['sslmode'] ?? 'require');
+        $dsn = sprintf(
+            'pgsql:host=%s;port=%d;dbname=%s;sslmode=%s',
+            $host,
+            $port,
+            $dbname,
+            $sslmode
+        );
+    } else {
+        $host = (string) (getenv('DB_HOST') ?: ($_ENV['DB_HOST'] ?? '127.0.0.1'));
+        $port = (int) (getenv('DB_PORT') ?: ($_ENV['DB_PORT'] ?? 5432));
+        $dbname = (string) (getenv('DB_NAME') ?: ($_ENV['DB_NAME'] ?? 'postgres'));
+        $user = (string) (getenv('DB_USER') ?: ($_ENV['DB_USER'] ?? 'postgres'));
+        $pass = (string) (getenv('DB_PASS') ?: ($_ENV['DB_PASS'] ?? ''));
+        $sslmode = (string) (getenv('DB_SSLMODE') ?: ($_ENV['DB_SSLMODE'] ?? 'require'));
+
+        $dsn = sprintf(
+            'pgsql:host=%s;port=%d;dbname=%s;sslmode=%s',
+            $host,
+            $port,
+            $dbname,
+            $sslmode
+        );
+    }
+
+    $pdo = new PDO($dsn, $user, $pass, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
+    ]);
+
+    return $pdo;
+}
+
+// Expose $pdo as well in case any caller expects a variable directly
+if (!isset($pdo)) {
+    try {
+        $pdo = getDatabaseConnection();
+    } catch (Throwable $e) {
+        $pdo = null;
+    }
 }
