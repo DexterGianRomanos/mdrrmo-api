@@ -1,249 +1,260 @@
 <?php
-
 declare(strict_types=1);
 
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+/**
+* MDRRMO Emergency Reporting API
+* POST /api/incidents/create.php
+*
+* Inserts an emergency report into public.emergency_incidents.
+* Creates the required PostGIS geom value from longitude/latitude.
+*/
+
+header('Content-Type: application/json; charset=utf-8');
+header('Access-Control-Allow-Origin: https://mdrrmo-emergency-uyf0.hatchable.site');
+header('Access-Control-Allow-Methods: POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization');
-header('Content-Type: application/json; charset=UTF-8');
+header('Access-Control-Max-Age: 86400');
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
-    http_response_code(200);
-    exit;
+function respond(int $status, array $data): never
+{
+   http_response_code($status);
+   echo json_encode(
+       $data,
+       JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+   );
+   exit;
 }
 
-function jsonResponse(int $statusCode, array $payload): void
-{
-    http_response_code($statusCode);
-    echo json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    exit;
-}
-
-function uploadBytesToCloudinary(string $rawBytes, string $filename): ?string
-{
-    $cloudName    = trim((string) getenv('CLOUDINARY_CLOUD_NAME'));
-    $uploadPreset = trim((string) getenv('CLOUDINARY_UPLOAD_PRESET'));
-
-    if ($cloudName === '' || $uploadPreset === '' || $rawBytes === '') {
-        return null;
-    }
-
-    $tmpFile = tempnam(sys_get_temp_dir(), 'mdrrmo_');
-    if ($tmpFile === false) {
-        return null;
-    }
-    file_put_contents($tmpFile, $rawBytes);
-
-    $endpoint = sprintf('https://api.cloudinary.com/v1_1/%s/image/upload', rawurlencode($cloudName));
-    $cfile = new CURLFile($tmpFile, 'image/jpeg', $filename);
-
-    $ch = curl_init($endpoint);
-    curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => [
-            'file'          => $cfile,
-            'upload_preset' => $uploadPreset,
-            'folder'        => 'mdrrmo_incidents',
-        ],
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => 20,
-    ]);
-
-    $response = curl_exec($ch);
-    $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-    @unlink($tmpFile);
-
-    if ($response === false || $httpCode < 200 || $httpCode >= 300) {
-        return null;
-    }
-
-    $decoded = json_decode((string) $response, true);
-    $secureUrl = trim((string) ($decoded['secure_url'] ?? $decoded['url'] ?? ''));
-    return $secureUrl !== '' ? $secureUrl : null;
-}
-
-function resolvePhotoPath(array $input): string
-{
-    $bytes = null;
-    $origName = 'incident.jpg';
-
-    // 1. Multipart file upload ($_FILES)
-    foreach (['photo', 'image', 'file', 'photo_path'] as $field) {
-        if (!empty($_FILES[$field]) && is_array($_FILES[$field]) && (int) ($_FILES[$field]['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
-            $tmpName = (string) $_FILES[$field]['tmp_name'];
-            $origName = basename((string) ($_FILES[$field]['name'] ?? 'incident.jpg'));
-            $loaded = @file_get_contents($tmpName);
-            if ($loaded !== false && $loaded !== '') {
-                $bytes = $loaded;
-                break;
-            }
-        }
-    }
-
-    // 2. Base64 image payload
-    if ($bytes === null) {
-        $base64Raw = trim((string) ($input['photo_base64'] ?? $input['image_base64'] ?? $input['photo_path'] ?? ''));
-        if (preg_match('/^data:image\/(jpeg|jpg|png|webp|gif);base64,(.+)$/is', $base64Raw, $matches)) {
-            $ext = strtolower($matches[1]) === 'jpeg' ? 'jpg' : strtolower($matches[1]);
-            $decoded = base64_decode($matches[2], true);
-            if ($decoded !== false && $decoded !== '') {
-                $bytes = $decoded;
-                $origName = 'incident.' . $ext;
-            }
-        }
-    }
-
-    if ($bytes !== null) {
-        $cloudUrl = uploadBytesToCloudinary($bytes, $origName);
-        if ($cloudUrl !== null) {
-            return $cloudUrl;
-        }
-
-        // Local fallback if Cloudinary env vars are not set
-        $uploadDir = __DIR__ . '/uploads';
-        if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0775, true);
-        }
-        $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
-            $ext = 'jpg';
-        }
-        $fileName = 'inc_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
-        if (file_put_contents($uploadDir . '/' . $fileName, $bytes) !== false) {
-            return 'uploads/' . $fileName;
-        }
-    }
-
-    return trim((string) ($input['photo_path'] ?? $input['photo_url'] ?? ''));
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+   http_response_code(204);
+   exit;
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    jsonResponse(405, [
-        'success' => false,
-        'message' => 'Method not allowed. Use POST.',
-    ]);
+   header('Allow: POST, OPTIONS');
+   respond(405, [
+       'success' => false,
+       'message' => 'Use POST to submit an emergency report.'
+   ]);
 }
 
 try {
-    $databaseUrl = getenv('DATABASE_URL');
-    if (!$databaseUrl) {
-        throw new RuntimeException('DATABASE_URL environment variable is not set.');
-    }
+   // db_connection.php is in the repository's src directory.
+   require_once _DIR_ . '/../../../src/db_connection.php';
 
-    $parts = parse_url($databaseUrl);
-    if ($parts === false || empty($parts['host']) || empty($parts['path'])) {
-        throw new RuntimeException('Invalid DATABASE_URL format.');
-    }
+   if (!function_exists('getDatabaseConnection')) {
+       throw new RuntimeException(
+           'Database connection helper was not loaded.'
+       );
+   }
 
-    $dsn = sprintf(
-        'pgsql:host=%s;port=%d;dbname=%s;sslmode=require',
-        $parts['host'],
-        $parts['port'] ?? 5432,
-        ltrim($parts['path'], '/')
-    );
+   // The existing frontend submits FormData.
+   $emergencyType = trim((string)($_POST['emergency_type'] ?? ''));
+   $description = trim((string)($_POST['description'] ?? ''));
+   $personsRaw = $_POST['persons_affected'] ?? null;
+   $latitudeRaw = $_POST['latitude'] ?? null;
+   $longitudeRaw = $_POST['longitude'] ?? null;
+   $accuracyRaw = $_POST['gps_accuracy'] ?? null;
 
-    $pdo = new PDO($dsn, $parts['user'] ?? '', $parts['pass'] ?? '', [
-        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES   => false,
-    ]);
+   $allowedTypes = [
+       'Flood',
+       'Fire',
+       'Landslide',
+       'Road Accident',
+       'Medical Emergency',
+       'Storm/Typhoon',
+       'Earthquake',
+       'Other'
+   ];
 
-    $rawBody = file_get_contents('php://input');
-    $jsonData = json_decode($rawBody ?: '', true);
-    $input = is_array($jsonData) ? $jsonData : $_POST;
+   if (!in_array($emergencyType, $allowedTypes, true)) {
+       respond(422, [
+           'success' => false,
+           'message' => 'Please select a valid emergency type.'
+       ]);
+   }
 
-    $urgencyLevel    = trim((string) ($input['urgency_level'] ?? $input['urgency'] ?? 'urgent'));
-    $emergencyType   = trim((string) ($input['emergency_type'] ?? $input['type'] ?? 'General Emergency'));
-    $barangay        = trim((string) ($input['barangay'] ?? ''));
-    $landmark        = trim((string) ($input['landmark'] ?? $input['nearest_landmark'] ?? ''));
-    $description     = trim((string) ($input['description'] ?? ''));
-    $personsAffected = (int) ($input['persons_affected'] ?? 1);
-    $latitude        = isset($input['latitude']) && $input['latitude'] !== '' ? (float) $input['latitude'] : null;
-    $longitude       = isset($input['longitude']) && $input['longitude'] !== '' ? (float) $input['longitude'] : null;
-    $gpsAccuracy     = isset($input['gps_accuracy']) && $input['gps_accuracy'] !== '' ? (float) $input['gps_accuracy'] : null;
-    $reporterName    = trim((string) ($input['reporter_name'] ?? ''));
-    $contactNumber   = trim((string) ($input['contact_number'] ?? ''));
-    $photoPath       = resolvePhotoPath($input);
+   if ($description === '') {
+       respond(422, [
+           'success' => false,
+           'message' => 'Please describe the emergency.'
+       ]);
+   }
 
-    if ($description === '' || $latitude === null || $longitude === null) {
-        jsonResponse(422, [
-            'success' => false,
-            'message' => 'Description, latitude, and longitude are required.',
-        ]);
-    }
+   if (strlen($description) > 5000) {
+       respond(422, [
+           'success' => false,
+           'message' => 'The description must not exceed 5000 characters.'
+       ]);
+   }
 
-    $sql = "
-        INSERT INTO public.emergency_incidents (
-            urgency_level,
-            emergency_type,
-            barangay,
-            landmark,
-            description,
-            persons_affected,
-            latitude,
-            longitude,
-            gps_accuracy,
-            geom,
-            reporter_name,
-            contact_number,
-            photo_path,
-            status
-        ) VALUES (
-            :urgency_level,
-            :emergency_type,
-            :barangay,
-            :landmark,
-            :description,
-            :persons_affected,
-            :latitude,
-            :longitude,
-            :gps_accuracy,
-            ST_SetSRID(ST_MakePoint(:geom_lng, :geom_lat), 4326),
-            :reporter_name,
-            :contact_number,
-            :photo_path,
-            'received'
-        )
-        RETURNING incident_id, status, created_at
-    ";
+   if (
+       $personsRaw === null ||
+       filter_var($personsRaw, FILTER_VALIDATE_INT) === false ||
+       (int)$personsRaw < 0
+   ) {
+       respond(422, [
+           'success' => false,
+           'message' => 'Enter a valid number of persons affected.'
+       ]);
+   }
 
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute([
-        ':urgency_level'    => $urgencyLevel,
-        ':emergency_type'   => $emergencyType,
-        ':barangay'         => $barangay !== '' ? $barangay : null,
-        ':landmark'         => $landmark !== '' ? $landmark : null,
-        ':description'      => $description,
-        ':persons_affected' => max(0, $personsAffected),
-        ':latitude'         => $latitude,
-        ':longitude'        => $longitude,
-        ':gps_accuracy'     => $gpsAccuracy,
-        ':geom_lng'         => $longitude,
-        ':geom_lat'         => $latitude,
-        ':reporter_name'    => $reporterName !== '' ? $reporterName : null,
-        ':contact_number'   => $contactNumber !== '' ? $contactNumber : null,
-        ':photo_path'       => $photoPath !== '' ? $photoPath : null,
-    ]);
+   if (
+       !is_numeric($latitudeRaw) ||
+       !is_numeric($longitudeRaw)
+   ) {
+       respond(422, [
+           'success' => false,
+           'message' => 'Valid GPS latitude and longitude are required.'
+       ]);
+   }
 
-    $created = $stmt->fetch(PDO::FETCH_ASSOC);
-    $incidentId = (int) $created['incident_id'];
-    $referenceCode = 'MDR-' . str_pad((string) $incidentId, 4, '0', STR_PAD_LEFT);
+   $latitude = (float)$latitudeRaw;
+   $longitude = (float)$longitudeRaw;
+   $personsAffected = (int)$personsRaw;
 
-    jsonResponse(201, [
-        'success'        => true,
-        'message'        => 'Emergency report submitted successfully.',
-        'incident_id'    => $incidentId,
-        'reference_code' => $referenceCode,
-        'photo_path'     => $photoPath !== '' ? $photoPath : null,
-        'status'         => $created['status'],
-        'created_at'     => $created['created_at'],
-    ]);
+   if (
+       $latitude < -90 || $latitude > 90 ||
+       $longitude < -180 || $longitude > 180
+   ) {
+       respond(422, [
+           'success' => false,
+           'message' => 'GPS coordinates are outside the valid range.'
+       ]);
+   }
+
+   $accuracy = null;
+
+   if ($accuracyRaw !== null && $accuracyRaw !== '') {
+       if (!is_numeric($accuracyRaw) || (float)$accuracyRaw < 0) {
+           respond(422, [
+               'success' => false,
+               'message' => 'GPS accuracy must be a non-negative number.'
+           ]);
+       }
+
+       $accuracy = (float)$accuracyRaw;
+   }
+
+   /*
+    * Optional photo:
+    * Validate the uploaded file. This code does not store the photo.
+    * Photo storage needs a separate column or file-storage implementation.
+    */
+   if (isset($_FILES['photo']) &&
+       $_FILES['photo']['error'] !== UPLOAD_ERR_NO_FILE) {
+
+       if ($_FILES['photo']['error'] !== UPLOAD_ERR_OK) {
+           respond(422, [
+               'success' => false,
+               'message' => 'The photo upload failed. Please try again.'
+           ]);
+       }
+
+       if ((int)$_FILES['photo']['size'] > 5 * 1024 * 1024) {
+           respond(422, [
+               'success' => false,
+               'message' => 'The photo must not exceed 5 MB.'
+           ]);
+       }
+
+       $finfo = new finfo(FILEINFO_MIME_TYPE);
+       $mime = $finfo->file($_FILES['photo']['tmp_name']);
+
+       $allowedMimes = [
+           'image/jpeg',
+           'image/png',
+           'image/webp',
+           'image/gif'
+       ];
+
+       if (!in_array($mime, $allowedMimes, true)) {
+           respond(422, [
+               'success' => false,
+               'message' => 'Upload a JPEG, PNG, WEBP, or GIF image.'
+           ]);
+       }
+   }
+
+   $pdo = getDatabaseConnection();
+
+   /*
+    * IMPORTANT:
+    * geom is NOT NULL in your database. Build it from longitude
+    * first, then latitude, using the WGS84 coordinate reference system.
+    *
+    * This INSERT assumes the existing columns are:
+    * emergency_type, latitude, longitude, gps_accuracy, geom,
+    * description, persons_affected, status, reported_at, updated_at.
+    */
+   $sql = "
+       INSERT INTO public.emergency_incidents (
+           emergency_type,
+           latitude,
+           longitude,
+           gps_accuracy,
+           geom,
+           description,
+           persons_affected,
+           status,
+           reported_at,
+           updated_at
+       )
+       VALUES (
+           :emergency_type,
+           :latitude,
+           :longitude,
+           :gps_accuracy,
+           ST_SetSRID(
+               ST_MakePoint(:geom_longitude, :geom_latitude),
+               4326
+           ),
+           :description,
+           :persons_affected,
+           'reported',
+           CURRENT_TIMESTAMP,
+           CURRENT_TIMESTAMP
+       )
+       RETURNING incident_id, reported_at
+   ";
+
+   $stmt = $pdo->prepare($sql);
+
+   $stmt->execute([
+       ':emergency_type' => $emergencyType,
+       ':latitude' => $latitude,
+       ':longitude' => $longitude,
+       ':gps_accuracy' => $accuracy,
+       ':geom_longitude' => $longitude,
+       ':geom_latitude' => $latitude,
+       ':description' => $description,
+       ':persons_affected' => $personsAffected
+   ]);
+
+   $incident = $stmt->fetch(PDO::FETCH_ASSOC);
+
+   if (!$incident) {
+       throw new RuntimeException(
+           'The database did not return the newly created incident.'
+       );
+   }
+
+   respond(201, [
+       'success' => true,
+       'message' => 'Emergency report submitted successfully.',
+       'incident_id' => (int)$incident['incident_id'],
+       'reported_at' => $incident['reported_at']
+   ]);
+
 } catch (Throwable $e) {
-    error_log('MDRRMO incident create API error: ' . $e->getMessage());
+   // Keep detailed errors in Render logs, not in the public response.
+   error_log(
+       'MDRRMO create incident API error: ' .
+       get_class($e) . ': ' . $e->getMessage()
+   );
 
-    jsonResponse(500, [
-        'success' => false,
-        'message' => 'Unable to submit incident report. Check the Render server logs.',
-    ]);
+   respond(500, [
+       'success' => false,
+       'message' => 'Unable to save the emergency report. Check the Render server logs.'
+   ]);
 }
