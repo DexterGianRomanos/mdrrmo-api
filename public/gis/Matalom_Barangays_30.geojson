@@ -1,0 +1,1182 @@
+{
+  "type": "FeatureCollection",
+  "name": "Matalom_Barangays_30",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:OGC:1.3:CRS84"
+    }
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-01",
+        "BRGY_NAME": "Zaragoza",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Coastal",
+        "AREA_SQKM": 3.56
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.7825,
+              10.352
+            ],
+            [
+              124.7785,
+              10.332
+            ],
+            [
+              124.7972,
+              10.332
+            ],
+            [
+              124.793,
+              10.352
+            ],
+            [
+              124.7825,
+              10.352
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-02",
+        "BRGY_NAME": "San Pedro",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Poblacion / Coastal",
+        "AREA_SQKM": 3.56
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.793,
+              10.352
+            ],
+            [
+              124.7972,
+              10.332
+            ],
+            [
+              124.8159,
+              10.332
+            ],
+            [
+              124.8035,
+              10.352
+            ],
+            [
+              124.793,
+              10.352
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-03",
+        "BRGY_NAME": "Taglibas Imelda",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Lowland",
+        "AREA_SQKM": 3.56
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.8035,
+              10.352
+            ],
+            [
+              124.8159,
+              10.332
+            ],
+            [
+              124.8346,
+              10.332
+            ],
+            [
+              124.814,
+              10.352
+            ],
+            [
+              124.8035,
+              10.352
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-04",
+        "BRGY_NAME": "Lowan",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Upland",
+        "AREA_SQKM": 3.56
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.814,
+              10.352
+            ],
+            [
+              124.8346,
+              10.332
+            ],
+            [
+              124.8533,
+              10.332
+            ],
+            [
+              124.8245,
+              10.352
+            ],
+            [
+              124.814,
+              10.352
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-05",
+        "BRGY_NAME": "Monte Alegre",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Upland",
+        "AREA_SQKM": 3.56
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.8245,
+              10.352
+            ],
+            [
+              124.8533,
+              10.332
+            ],
+            [
+              124.872,
+              10.332
+            ],
+            [
+              124.835,
+              10.352
+            ],
+            [
+              124.8245,
+              10.352
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-06",
+        "BRGY_NAME": "Santo Nino",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Poblacion",
+        "AREA_SQKM": 5.22
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.7785,
+              10.332
+            ],
+            [
+              124.7755,
+              10.312
+            ],
+            [
+              124.7996,
+              10.312
+            ],
+            [
+              124.7972,
+              10.332
+            ],
+            [
+              124.7785,
+              10.332
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-07",
+        "BRGY_NAME": "Caridad Norte",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Poblacion / Coastal",
+        "AREA_SQKM": 5.22
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.7972,
+              10.332
+            ],
+            [
+              124.7996,
+              10.312
+            ],
+            [
+              124.8237,
+              10.312
+            ],
+            [
+              124.8159,
+              10.332
+            ],
+            [
+              124.7972,
+              10.332
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-08",
+        "BRGY_NAME": "Altavista",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Lowland",
+        "AREA_SQKM": 5.22
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.8159,
+              10.332
+            ],
+            [
+              124.8237,
+              10.312
+            ],
+            [
+              124.8478,
+              10.312
+            ],
+            [
+              124.8346,
+              10.332
+            ],
+            [
+              124.8159,
+              10.332
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-09",
+        "BRGY_NAME": "Templanza",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Upland",
+        "AREA_SQKM": 5.22
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.8346,
+              10.332
+            ],
+            [
+              124.8478,
+              10.312
+            ],
+            [
+              124.8719,
+              10.312
+            ],
+            [
+              124.8533,
+              10.332
+            ],
+            [
+              124.8346,
+              10.332
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-10",
+        "BRGY_NAME": "Santa Paz",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Upland",
+        "AREA_SQKM": 5.22
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.8533,
+              10.332
+            ],
+            [
+              124.8719,
+              10.312
+            ],
+            [
+              124.896,
+              10.312
+            ],
+            [
+              124.872,
+              10.332
+            ],
+            [
+              124.8533,
+              10.332
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-11",
+        "BRGY_NAME": "Caridad Sur",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Coastal",
+        "AREA_SQKM": 5.88
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.7755,
+              10.312
+            ],
+            [
+              124.7715,
+              10.292
+            ],
+            [
+              124.7956,
+              10.292
+            ],
+            [
+              124.7996,
+              10.312
+            ],
+            [
+              124.7755,
+              10.312
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-12",
+        "BRGY_NAME": "Bagong Lipunan",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Lowland",
+        "AREA_SQKM": 5.88
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.7996,
+              10.312
+            ],
+            [
+              124.7956,
+              10.292
+            ],
+            [
+              124.8197,
+              10.292
+            ],
+            [
+              124.8237,
+              10.312
+            ],
+            [
+              124.7996,
+              10.312
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-13",
+        "BRGY_NAME": "President Garcia",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Interior",
+        "AREA_SQKM": 5.88
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.8237,
+              10.312
+            ],
+            [
+              124.8197,
+              10.292
+            ],
+            [
+              124.8438,
+              10.292
+            ],
+            [
+              124.8478,
+              10.312
+            ],
+            [
+              124.8237,
+              10.312
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-14",
+        "BRGY_NAME": "San Juan",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Interior",
+        "AREA_SQKM": 5.88
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.8478,
+              10.312
+            ],
+            [
+              124.8438,
+              10.292
+            ],
+            [
+              124.8679,
+              10.292
+            ],
+            [
+              124.8719,
+              10.312
+            ],
+            [
+              124.8478,
+              10.312
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-15",
+        "BRGY_NAME": "Elevado",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Upland",
+        "AREA_SQKM": 5.88
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.8719,
+              10.312
+            ],
+            [
+              124.8679,
+              10.292
+            ],
+            [
+              124.892,
+              10.292
+            ],
+            [
+              124.896,
+              10.312
+            ],
+            [
+              124.8719,
+              10.312
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-16",
+        "BRGY_NAME": "Agbanga",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Coastal",
+        "AREA_SQKM": 5.6
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.7715,
+              10.292
+            ],
+            [
+              124.769,
+              10.272
+            ],
+            [
+              124.7908,
+              10.272
+            ],
+            [
+              124.7956,
+              10.292
+            ],
+            [
+              124.7715,
+              10.292
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-17",
+        "BRGY_NAME": "Itum",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Coastal",
+        "AREA_SQKM": 5.6
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.7956,
+              10.292
+            ],
+            [
+              124.7908,
+              10.272
+            ],
+            [
+              124.8126,
+              10.272
+            ],
+            [
+              124.8197,
+              10.292
+            ],
+            [
+              124.7956,
+              10.292
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-18",
+        "BRGY_NAME": "Esperanza",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Interior",
+        "AREA_SQKM": 5.6
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.8197,
+              10.292
+            ],
+            [
+              124.8126,
+              10.272
+            ],
+            [
+              124.8344,
+              10.272
+            ],
+            [
+              124.8438,
+              10.292
+            ],
+            [
+              124.8197,
+              10.292
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-19",
+        "BRGY_NAME": "San Isidro",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Interior",
+        "AREA_SQKM": 5.6
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.8438,
+              10.292
+            ],
+            [
+              124.8344,
+              10.272
+            ],
+            [
+              124.8562,
+              10.272
+            ],
+            [
+              124.8679,
+              10.292
+            ],
+            [
+              124.8438,
+              10.292
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-20",
+        "BRGY_NAME": "San Salvador",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Upland",
+        "AREA_SQKM": 5.6
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.8679,
+              10.292
+            ],
+            [
+              124.8562,
+              10.272
+            ],
+            [
+              124.878,
+              10.272
+            ],
+            [
+              124.892,
+              10.292
+            ],
+            [
+              124.8679,
+              10.292
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-21",
+        "BRGY_NAME": "Santa Fe",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Coastal",
+        "AREA_SQKM": 5.46
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.769,
+              10.272
+            ],
+            [
+              124.7675,
+              10.25
+            ],
+            [
+              124.7864,
+              10.25
+            ],
+            [
+              124.7908,
+              10.272
+            ],
+            [
+              124.769,
+              10.272
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-22",
+        "BRGY_NAME": "San Vicente",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Lowland",
+        "AREA_SQKM": 5.46
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.7908,
+              10.272
+            ],
+            [
+              124.7864,
+              10.25
+            ],
+            [
+              124.8053,
+              10.25
+            ],
+            [
+              124.8126,
+              10.272
+            ],
+            [
+              124.7908,
+              10.272
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-23",
+        "BRGY_NAME": "Caningag",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Interior",
+        "AREA_SQKM": 5.46
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.8126,
+              10.272
+            ],
+            [
+              124.8053,
+              10.25
+            ],
+            [
+              124.8242,
+              10.25
+            ],
+            [
+              124.8344,
+              10.272
+            ],
+            [
+              124.8126,
+              10.272
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-24",
+        "BRGY_NAME": "Hitoog",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Upland",
+        "AREA_SQKM": 5.46
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.8344,
+              10.272
+            ],
+            [
+              124.8242,
+              10.25
+            ],
+            [
+              124.8431,
+              10.25
+            ],
+            [
+              124.8562,
+              10.272
+            ],
+            [
+              124.8344,
+              10.272
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-25",
+        "BRGY_NAME": "Tigre",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Upland",
+        "AREA_SQKM": 5.46
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.8562,
+              10.272
+            ],
+            [
+              124.8431,
+              10.25
+            ],
+            [
+              124.862,
+              10.25
+            ],
+            [
+              124.878,
+              10.272
+            ],
+            [
+              124.8562,
+              10.272
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-26",
+        "BRGY_NAME": "Cahagnaan",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Coastal",
+        "AREA_SQKM": 4.41
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.7675,
+              10.25
+            ],
+            [
+              124.772,
+              10.228
+            ],
+            [
+              124.786,
+              10.228
+            ],
+            [
+              124.7864,
+              10.25
+            ],
+            [
+              124.7675,
+              10.25
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-27",
+        "BRGY_NAME": "Tag-os",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Coastal",
+        "AREA_SQKM": 4.41
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.7864,
+              10.25
+            ],
+            [
+              124.786,
+              10.228
+            ],
+            [
+              124.8,
+              10.228
+            ],
+            [
+              124.8053,
+              10.25
+            ],
+            [
+              124.7864,
+              10.25
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-28",
+        "BRGY_NAME": "Calumpang",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Lowland",
+        "AREA_SQKM": 4.41
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.8053,
+              10.25
+            ],
+            [
+              124.8,
+              10.228
+            ],
+            [
+              124.814,
+              10.228
+            ],
+            [
+              124.8242,
+              10.25
+            ],
+            [
+              124.8053,
+              10.25
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-29",
+        "BRGY_NAME": "Punong",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Interior",
+        "AREA_SQKM": 4.41
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.8242,
+              10.25
+            ],
+            [
+              124.814,
+              10.228
+            ],
+            [
+              124.828,
+              10.228
+            ],
+            [
+              124.8431,
+              10.25
+            ],
+            [
+              124.8242,
+              10.25
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "BRGY_CODE": "MTL-30",
+        "BRGY_NAME": "Waterloo",
+        "MUNI_NAME": "Matalom",
+        "PROV_NAME": "Leyte",
+        "REGION": "Eastern Visayas (Region VIII)",
+        "ZONE_TYPE": "Upland",
+        "AREA_SQKM": 4.41
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.8431,
+              10.25
+            ],
+            [
+              124.828,
+              10.228
+            ],
+            [
+              124.842,
+              10.228
+            ],
+            [
+              124.862,
+              10.25
+            ],
+            [
+              124.8431,
+              10.25
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}
