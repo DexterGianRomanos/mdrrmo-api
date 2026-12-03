@@ -25,7 +25,7 @@ function respond(int $status, array $data): never
     exit;
 }
 
-function resolveDatabaseConnectionFile(): string
+function loadDatabaseHelper(): void
 {
     $candidates = [
         dirname(__DIR__, 3) . '/src/db_connection.php',
@@ -36,19 +36,70 @@ function resolveDatabaseConnectionFile(): string
 
     foreach ($candidates as $path) {
         if (is_file($path) && is_readable($path)) {
-            return $path;
+            require_once $path;
+            break;
         }
     }
 
-    throw new RuntimeException(
-        'Database connection helper not found or unreadable.'
-    );
+    if (function_exists('getDatabaseConnection')) {
+        return;
+    }
+
+    if (isset($GLOBALS['pdo']) && $GLOBALS['pdo'] instanceof PDO) {
+        eval('function getDatabaseConnection(): PDO { return $GLOBALS["pdo"]; }');
+        return;
+    }
+
+    if (isset($GLOBALS['conn']) && $GLOBALS['conn'] instanceof PDO) {
+        eval('function getDatabaseConnection(): PDO { return $GLOBALS["conn"]; }');
+        return;
+    }
+
+    eval('
+    function getDatabaseConnection(): PDO {
+        static $pdo = null;
+        if ($pdo instanceof PDO) {
+            return $pdo;
+        }
+
+        $databaseUrl = getenv("DATABASE_URL") ?: ($_ENV["DATABASE_URL"] ?? "");
+        if ($databaseUrl !== "") {
+            $parts = parse_url($databaseUrl);
+            if ($parts === false || empty($parts["host"])) {
+                throw new RuntimeException("Invalid DATABASE_URL configuration.");
+            }
+            $host = $parts["host"];
+            $port = (int) ($parts["port"] ?? 5432);
+            $dbname = isset($parts["path"]) ? ltrim($parts["path"], "/") : "postgres";
+            $user = isset($parts["user"]) ? urldecode($parts["user"]) : "";
+            $pass = isset($parts["pass"]) ? urldecode($parts["pass"]) : "";
+            $query = [];
+            if (!empty($parts["query"])) {
+                parse_str($parts["query"], $query);
+            }
+            $sslmode = $query["sslmode"] ?? "require";
+            $dsn = sprintf("pgsql:host=%s;port=%d;dbname=%s;sslmode=%s", $host, $port, $dbname, $sslmode);
+        } else {
+            $host = getenv("DB_HOST") ?: ($_ENV["DB_HOST"] ?? "127.0.0.1");
+            $port = (int) (getenv("DB_PORT") ?: ($_ENV["DB_PORT"] ?? 5432));
+            $dbname = getenv("DB_NAME") ?: ($_ENV["DB_NAME"] ?? "postgres");
+            $user = getenv("DB_USER") ?: ($_ENV["DB_USER"] ?? "postgres");
+            $pass = getenv("DB_PASS") ?: ($_ENV["DB_PASS"] ?? "");
+            $sslmode = getenv("DB_SSLMODE") ?: ($_ENV["DB_SSLMODE"] ?? "prefer");
+            $dsn = sprintf("pgsql:host=%s;port=%d;dbname=%s;sslmode=%s", $host, $port, $dbname, $sslmode);
+        }
+
+        $pdo = new PDO($dsn, $user, $pass, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ]);
+
+        return $pdo;
+    }
+    ');
 }
 
-/**
- * Read request payload from either multipart/form-data ($_POST)
- * or application/json request body.
- */
 function readRequestPayload(): array
 {
     if (!empty($_POST)) {
@@ -80,15 +131,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 try {
-    $databaseFile = resolveDatabaseConnectionFile();
-    require_once $databaseFile;
-
-    if (!function_exists('getDatabaseConnection')) {
-        throw new RuntimeException(
-            'Database connection helper was not loaded.'
-        );
-    }
-
+    loadDatabaseHelper();
     $payload = readRequestPayload();
 
     $emergencyType = trim((string) ($payload['emergency_type'] ?? ''));
@@ -178,11 +221,6 @@ try {
         $accuracy = (float) $accuracyRaw;
     }
 
-    /*
-     * Optional photo:
-     * Validate the uploaded file. This code does not store the photo.
-     * Photo storage needs a separate column or file-storage implementation.
-     */
     if (
         isset($_FILES['photo']) &&
         $_FILES['photo']['error'] !== UPLOAD_ERR_NO_FILE
@@ -221,11 +259,6 @@ try {
 
     $pdo = getDatabaseConnection();
 
-    /*
-     * IMPORTANT:
-     * geom is NOT NULL in your database. Build it from longitude
-     * first, then latitude, using the WGS84 coordinate reference system.
-     */
     $sql = "
         INSERT INTO public.emergency_incidents (
             emergency_type,
@@ -286,7 +319,6 @@ try {
     ]);
 
 } catch (Throwable $e) {
-    // Keep detailed errors in Render logs, not in the public response.
     error_log(
         'MDRRMO create incident API error: ' .
         get_class($e) . ': ' . $e->getMessage()

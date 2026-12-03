@@ -20,9 +20,6 @@ header('Access-Control-Allow-Methods: GET, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 
-/**
- * Send a JSON response without conflicting with other API files.
- */
 function mdrrmoIncidentListResponse(
     int $statusCode,
     array $payload
@@ -38,10 +35,7 @@ function mdrrmoIncidentListResponse(
     exit;
 }
 
-/**
- * Resolve src/db_connection.php across possible repo/container layouts.
- */
-function resolveDatabaseConnectionFile(): string
+function loadDatabaseHelper(): void
 {
     $candidates = [
         dirname(__DIR__, 3) . '/src/db_connection.php',
@@ -52,26 +46,77 @@ function resolveDatabaseConnectionFile(): string
 
     foreach ($candidates as $path) {
         if (is_file($path) && is_readable($path)) {
-            return $path;
+            require_once $path;
+            break;
         }
     }
 
-    throw new RuntimeException(
-        'Database connection helper not found or unreadable.'
-    );
+    if (function_exists('getDatabaseConnection')) {
+        return;
+    }
+
+    // Fallback: if db_connection.php created $pdo or $conn, expose getDatabaseConnection()
+    if (isset($GLOBALS['pdo']) && $GLOBALS['pdo'] instanceof PDO) {
+        eval('function getDatabaseConnection(): PDO { return $GLOBALS["pdo"]; }');
+        return;
+    }
+
+    if (isset($GLOBALS['conn']) && $GLOBALS['conn'] instanceof PDO) {
+        eval('function getDatabaseConnection(): PDO { return $GLOBALS["conn"]; }');
+        return;
+    }
+
+    // Build PDO directly from Render DATABASE_URL or DB_* environment variables
+    eval('
+    function getDatabaseConnection(): PDO {
+        static $pdo = null;
+        if ($pdo instanceof PDO) {
+            return $pdo;
+        }
+
+        $databaseUrl = getenv("DATABASE_URL") ?: ($_ENV["DATABASE_URL"] ?? "");
+        if ($databaseUrl !== "") {
+            $parts = parse_url($databaseUrl);
+            if ($parts === false || empty($parts["host"])) {
+                throw new RuntimeException("Invalid DATABASE_URL configuration.");
+            }
+            $host = $parts["host"];
+            $port = (int) ($parts["port"] ?? 5432);
+            $dbname = isset($parts["path"]) ? ltrim($parts["path"], "/") : "postgres";
+            $user = isset($parts["user"]) ? urldecode($parts["user"]) : "";
+            $pass = isset($parts["pass"]) ? urldecode($parts["pass"]) : "";
+            $query = [];
+            if (!empty($parts["query"])) {
+                parse_str($parts["query"], $query);
+            }
+            $sslmode = $query["sslmode"] ?? "require";
+            $dsn = sprintf("pgsql:host=%s;port=%d;dbname=%s;sslmode=%s", $host, $port, $dbname, $sslmode);
+        } else {
+            $host = getenv("DB_HOST") ?: ($_ENV["DB_HOST"] ?? "127.0.0.1");
+            $port = (int) (getenv("DB_PORT") ?: ($_ENV["DB_PORT"] ?? 5432));
+            $dbname = getenv("DB_NAME") ?: ($_ENV["DB_NAME"] ?? "postgres");
+            $user = getenv("DB_USER") ?: ($_ENV["DB_USER"] ?? "postgres");
+            $pass = getenv("DB_PASS") ?: ($_ENV["DB_PASS"] ?? "");
+            $sslmode = getenv("DB_SSLMODE") ?: ($_ENV["DB_SSLMODE"] ?? "prefer");
+            $dsn = sprintf("pgsql:host=%s;port=%d;dbname=%s;sslmode=%s", $host, $port, $dbname, $sslmode);
+        }
+
+        $pdo = new PDO($dsn, $user, $pass, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ]);
+
+        return $pdo;
+    }
+    ');
 }
 
-/**
- * Handle CORS preflight requests.
- */
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
     exit;
 }
 
-/**
- * Only GET requests are allowed.
- */
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     header('Allow: GET, OPTIONS');
 
@@ -82,15 +127,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 }
 
 try {
-    $databaseFile = resolveDatabaseConnectionFile();
-    require_once $databaseFile;
-
-    if (!function_exists('getDatabaseConnection')) {
-        throw new RuntimeException(
-            'getDatabaseConnection() is not defined in db_connection.php.'
-        );
-    }
-
+    loadDatabaseHelper();
     $pdo = getDatabaseConnection();
 
     if (!$pdo instanceof PDO) {
@@ -99,9 +136,6 @@ try {
         );
     }
 
-    /**
-     * Build the incident query.
-     */
     $sql = '
         SELECT
             incident_id,
@@ -119,10 +153,6 @@ try {
 
     $params = [];
 
-    /**
-     * Optional status filter.
-     * Example: ?status=reported
-     */
     if (
         isset($_GET['status']) &&
         trim((string) $_GET['status']) !== ''
@@ -131,10 +161,6 @@ try {
         $params['status'] = trim((string) $_GET['status']);
     }
 
-    /**
-     * Optional emergency type filter.
-     * Example: ?type=Flood
-     */
     if (
         isset($_GET['type']) &&
         trim((string) $_GET['type']) !== ''
@@ -143,10 +169,6 @@ try {
         $params['type'] = trim((string) $_GET['type']);
     }
 
-    /**
-     * Validate the requested limit.
-     * Default: 100; minimum: 1; maximum: 500.
-     */
     $requestedLimit = filter_input(
         INPUT_GET,
         'limit',
@@ -163,18 +185,11 @@ try {
         ORDER BY reported_at DESC NULLS LAST, incident_id DESC
         LIMIT ' . $limit;
 
-    /**
-     * Execute the query.
-     */
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
 
     $incidents = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    /**
-     * Convert numeric database values to JSON numbers
-     * for the Command Center map and dashboard.
-     */
     foreach ($incidents as &$incident) {
         if (isset($incident['incident_id'])) {
             $incident['incident_id'] =
@@ -204,9 +219,6 @@ try {
 
     unset($incident);
 
-    /**
-     * Return the incident data.
-     */
     mdrrmoIncidentListResponse(200, [
         'success' => true,
         'message' => 'Emergency reports retrieved successfully.',
@@ -215,9 +227,6 @@ try {
     ]);
 
 } catch (Throwable $e) {
-    /**
-     * Log technical details on the server only.
-     */
     error_log(
         'MDRRMO incident list API error: ' .
         $e->getMessage()
