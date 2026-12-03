@@ -1,0 +1,42 @@
+{
+  "type": "FeatureCollection",
+  "name": "hospitals_rhu",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:OGC:1.3:CRS84"
+    }
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "FACILITY_NAME": "Matalom Rural Health Unit (RHU)",
+        "FACILITY_TYPE": "RHU",
+        "STATUS": "Operational"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.7782,
+          10.3258
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "FACILITY_NAME": "Matalom Health & Birthing Center",
+        "FACILITY_TYPE": "Health Center",
+        "STATUS": "Operational"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.7738,
+          10.2995
+        ]
+      }
+    }
+  ]
+}
